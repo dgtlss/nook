@@ -108,10 +108,10 @@ struct VisibilityStatus: View {
         HStack(alignment: .top, spacing: 7) {
             if model.applying { ProgressView().controlSize(.small) }
             else {
-                Image(systemName: model.message != nil || !model.permissionGranted || !model.available
+                Image(systemName: model.warning != nil || !model.permissionGranted || !model.available
                       ? "exclamationmark.circle" : model.isPaused ? "pause.circle" : "circle.fill")
-                    .font(.system(size: model.message != nil || model.isPaused ? 12 : 7))
-                    .foregroundStyle(model.message != nil || !model.permissionGranted || !model.available ? NookStyle.orange : NookStyle.teal)
+                    .font(.system(size: model.warning != nil || model.isPaused ? 12 : 7))
+                    .foregroundStyle(model.warning != nil || !model.permissionGranted || !model.available ? NookStyle.orange : NookStyle.teal)
                     .frame(width: 13, height: 16).accessibilityHidden(true)
             }
             Text(model.status).font(.system(size: 12)).foregroundStyle(NookStyle.muted).fixedSize(horizontal: false, vertical: true)
@@ -414,7 +414,7 @@ struct AboutView: View {
                 }.font(.system(size: 13)).toggleStyle(.switch).controlSize(.small)
                 SettingsSection(title: "Compatibility and recovery") {
                     SettingRow(title: model.compatibility, detail: model.testedBuild
-                               ? "This is the validated macOS 27.2 build, 26B5091g."
+                               ? "This is the validated macOS 27.3 build, 26C5056a."
                                : "\(ProcessInfo.processInfo.operatingSystemVersionString). This build has not been validated. Nook verifies visibility and restores icons if a check fails.") {
                         Image(systemName: model.available ? "checkmark.circle" : "exclamationmark.circle").foregroundStyle(model.available ? NookStyle.teal : NookStyle.orange)
                     }

@@ -12,7 +12,8 @@ import os
     @Published private(set) var reveal: Reveal = .everything
     @Published private(set) var permissionGranted = AXIsProcessTrusted()
     @Published private(set) var applying = false
-    @Published private(set) var message: String?
+    @Published private var message: String?
+    @Published private var missingAllowedIDs: Set<String> = []
     @Published private(set) var available = NookVisibilityLease.isAvailable()
     @Published private(set) var lastVerified: Date?
     @Published private(set) var visibleIDs: Set<String> = []
@@ -87,10 +88,16 @@ import os
     var compatibility: String {
         available ? "Visibility controls are available." : "This macOS build does not provide Nook’s visibility controls."
     }
-    var testedBuild: Bool { ProcessInfo.processInfo.operatingSystemVersionString.contains("26B5091g") }
+    var testedBuild: Bool { ProcessInfo.processInfo.operatingSystemVersionString.contains("26C5056a") }
+    var warning: String? {
+        if let message { return message }
+        guard !missingAllowedIDs.isEmpty else { return nil }
+        let names = missingAllowedIDs.map { name(for: $0) }.sorted().joined(separator: ", ")
+        return "macOS also hid \(names). Choose Show all to bring back every icon."
+    }
     var status: String {
         if !permissionGranted { return "Accessibility permission required." }
-        if let message { return message }
+        if let warning { return warning }
         if applying { return "Updating your menu bar…" }
         if isPaused {
             if let until = preferences.pause?.until { return "Paused until \(until.formatted(date: .omitted, time: .shortened)). All apps are visible." }
@@ -160,6 +167,9 @@ import os
                 }
             } else { missingControlSnapshots = 0 }
             let running = Set(NSWorkspace.shared.runningApplications.compactMap(\.bundleIdentifier))
+            if !missingAllowedIDs.isEmpty {
+                missingAllowedIDs = missingAllowedIDs.intersection(running).subtracting(visibleIDs)
+            }
             let previous = preferences
             preferences.remember(snapshot.entries.filter { $0.id != ownID })
             entries = preferences.remembered.map { AppEntry(id: $0.id, name: ApplicationIdentity.name(for: $0.id, fallback: $0.displayName), isRunning: running.contains($0.id)) }
@@ -286,7 +296,7 @@ import os
             try? await Task.sleep(for: .milliseconds(500))
             guard ticket == generation else { return }
             let pressed = await Task.detached(priority: .userInitiated) { Discovery.press(bundle: id) }.value
-            if !pressed { message = "\(name(for: id)) is visible in the menu bar. Click its icon to open it." }
+            if !pressed { message = "Couldn’t open \(name(for: id)). Choose Show all and click its icon." }
             closeShelf?()
             scheduleRehide()
         }
@@ -337,6 +347,12 @@ import os
         begin(plan: plan, requested: requested, ticket: ticket)
     }
     private func begin(plan: VisibilityPlan, requested: Reveal, ticket: Int) {
+        // A running process may have no status item. Compare against the actual
+        // bar before activation, and require apps we're deliberately revealing.
+        let previouslyVisible = visibleIDs.union(missingAllowedIDs)
+        let toReveal = (currentPlan?.hidden ?? []).union(temporary)
+            .union(preferences.hiddenBundles(reveal: .tucked, ownID: ownID))
+            .intersection(plan.allowed)
         pending = NookVisibilityLease.allowBundles(plan.allowed.sorted()) { [weak self] error in
             Task { @MainActor in
                 guard let self, ticket == self.generation else { return }
@@ -350,17 +366,18 @@ import os
                 previous?.restore()
                 self.currentPlan = plan; self.reveal = requested; self.applying = false
                 self.stateChanged?()
-                self.verify(plan: plan, ticket: ticket)
+                self.verify(plan: plan, ticket: ticket, previouslyVisible: previouslyVisible, toReveal: toReveal)
             }
         }
         if pending == nil { fail("macOS couldn’t start the visibility request."); return }
     }
-    private func verify(plan: VisibilityPlan, ticket: Int) {
+    private func verify(plan: VisibilityPlan, ticket: Int, previouslyVisible: Set<String>, toReveal: Set<String>) {
         Task {
             var failure = "Nook couldn’t verify the menu bar. All icons have been restored."
             // The assertion callback precedes the menu bar's AX publication.
             // Retry a bounded number of times before concluding it failed.
-            for _ in 0..<6 {
+            let attempts = 6
+            for attempt in 1...attempts {
                 try? await Task.sleep(for: .milliseconds(400))
                 guard ticket == generation else { return }
                 let snapshot = await Task.detached(priority: .utility) { Discovery.read() }.value
@@ -368,12 +385,23 @@ import os
                 visibleIDs = Set(snapshot.entries.map(\.id))
                 controlReachable = controlIsReachable?() == true
                 let running = Set(NSWorkspace.shared.runningApplications.compactMap(\.bundleIdentifier))
-                let expected = Set(entries.map(\.id)).intersection(running).intersection(plan.allowed).union([ownID])
+                let expected = toReveal.intersection(running).union([ownID])
                 let check = VisibilityCheck.evaluate(controlReachable: controlReachable,
                     snapshotAvailable: AXIsProcessTrusted() && (!snapshot.nodes.isEmpty || !snapshot.systemLabels.isEmpty),
-                    visible: visibleIDs, hidden: plan.hidden, expected: expected)
+                    visible: visibleIDs, hidden: plan.hidden, expected: expected,
+                    previouslyVisible: previouslyVisible.intersection(running))
                 switch check {
-                case .verified: lastVerified = Date(); return
+                case .verified:
+                    missingAllowedIDs = []
+                    lastVerified = Date()
+                    stateChanged?()
+                    return
+                case .missingAllowedApps(let missing):
+                    guard attempt == attempts else { continue }
+                    missingAllowedIDs = missing
+                    lastVerified = Date()
+                    stateChanged?()
+                    return
                 case .unavailableControl:
                     fail("Nook’s icon became unavailable. Your apps have been restored.")
                     return
@@ -400,7 +428,7 @@ import os
         generation += 1; timeout?.cancel(); timeout = nil
         pending?.restore(); pending = nil; active?.restore(); active = nil
         currentPlan = nil; applying = false; reveal = .everything
-        missingControlSnapshots = 0
+        missingControlSnapshots = 0; missingAllowedIDs = []
         stateChanged?()
     }
     func pauseHiding(minutes: Int? = nil) {
@@ -468,7 +496,7 @@ import os
         Apps hidden by Nook: \(hiddenCount)
         Shortcut conflicts: \(shortcutIssues.count)
         Last verified: \(lastVerified?.formatted(.iso8601) ?? "not yet")
-        Validated OS build: 27.2 (26B5091g)
+        Validated OS build: 27.3 (26C5056a)
         """
         NSPasteboard.general.clearContents(); NSPasteboard.general.setString(text, forType: .string)
         showFeedback("Diagnostic summary copied. It contains no app names or menu contents.")

@@ -9,14 +9,17 @@ reference for user-facing features. No Ice source or assets are included. See
 
 ## Download
 
-[Download Nook 0.2.0](https://nook-releases.lon1.cdn.digitaloceanspaces.com/nook/versions/v0.2.0/Nook-0.2.0-arm64.dmg)
-or view [release notes and checksums](https://github.com/dgtlss/nook/releases/tag/v0.2.0).
+[Download Nook 0.2.1](https://nook-releases.lon1.cdn.digitaloceanspaces.com/nook/versions/v0.2.1/Nook-0.2.1-arm64.dmg)
+or view [release notes and checksums](https://github.com/dgtlss/nook/releases/tag/v0.2.1).
 Packaged builds target Apple silicon and macOS 27 or later; macOS 27.2
 (26B5091g) is the tested build. Use the DMG to install Nook in Applications.
 
 ## Run
 
-The 0.2.0 app uses compact top navigation and adapts Organise to a grouped list
+Version 0.2.1 keeps the menu bar collapsed when macOS hides an extra icon.
+Use **Show all** to restore it.
+
+Nook uses compact top navigation and adapts Organise to a grouped list
 in smaller windows. Running/All apps filters, readable helper names and a
 Forget app action keep old entries manageable. Moves, reordering and forgetting
 support Undo/Redo; forgotten apps can be restored with Command–Z.
@@ -77,8 +80,9 @@ the menu bar. Its native visibility and on-screen position are checked before
 hiding. After changes and during the three-second refresh Nook also checks
 that MenuBarAgent still hosts its own participant. If the control
 becomes unavailable, Nook releases its visibility request and cancels automatic
-rehide. Normal quit and sleep also release requests. Any verification failure
-restores the bar and displays a message.
+rehide. Normal quit and sleep also release requests. If Nook can’t verify its
+control, hide the selected icons or reveal a requested app, it restores the bar
+and displays a message.
 
 ## Build
 
@@ -114,17 +118,17 @@ integration testing. No existing application's preferences need to be altered.
 
 ## Current scope
 
-Version 0.2.0 is an experimental preview. It targets the installed
-macOS 27.2 build 26B5091g. The visibility backend uses the private Apple
+Version 0.2.1 is an experimental preview. It was tested on
+macOS 27.3 build 26C5056a. The visibility backend uses the private Apple
 `MenuBarClientCore` framework, checks selectors at runtime, and verifies actual
 Accessibility visibility after each hide/peek request. Apple can change this
 interface; support on other builds is unverified. This backend is unsuitable
 for a Mac App Store submission.
 
-The development fixtures failed to return through Apple's allow-list while a
-restriction was active; installed Figma did return correctly. An app with this
-compatibility problem causes Nook to release its request and restore the bar.
-See the validation record for the exact observations.
+macOS can hide an extra icon even when Nook allows it. This has happened with
+apps running from development folders. Nook keeps the bar collapsed and names
+the missing app in its quick controls. Option-click Nook or choose **Show all**
+to bring every icon back. Saved groups stay unchanged.
 
 Nook does not yet match every Ice feature: the shelf uses app
 icons rather than copies of each status glyph; native icon spacing, automatic

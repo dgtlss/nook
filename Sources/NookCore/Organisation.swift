@@ -176,15 +176,21 @@ public enum MenuBarIcon: String, Codable, CaseIterable, Identifiable, Sendable {
 public enum VisibilityCheck: Equatable, Sendable {
     case verified, unavailableControl, unavailableSnapshot
     case unexpectedVisibility(Set<String>), missingApps(Set<String>)
+    case missingAllowedApps(Set<String>)
 
     public static func evaluate(controlReachable: Bool, snapshotAvailable: Bool,
-                                visible: Set<String>, hidden: Set<String>, expected: Set<String>) -> VisibilityCheck {
+                                visible: Set<String>, hidden: Set<String>, expected: Set<String>,
+                                previouslyVisible: Set<String> = []) -> VisibilityCheck {
         guard controlReachable else { return .unavailableControl }
         guard snapshotAvailable else { return .unavailableSnapshot }
         let exposed = visible.intersection(hidden)
         if !exposed.isEmpty { return .unexpectedVisibility(exposed) }
         let missing = expected.subtracting(visible)
         if !missing.isEmpty { return .missingApps(missing) }
+        // macOS can also drop unrelated icons (e.g. development builds)
+        // despite allowing their IDs. The requested change still succeeded.
+        let dropped = previouslyVisible.subtracting(hidden).subtracting(visible)
+        if !dropped.isEmpty { return .missingAllowedApps(dropped) }
         return .verified
     }
 }

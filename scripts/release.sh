@@ -60,7 +60,7 @@ cat > "$NOOK_RELEASE/work/disk/Install.txt" <<'INSTALL'
 Nook — macOS menu bar manager
 
 Requires an Apple silicon Mac running macOS 27 or later.
-This preview has been tested on macOS 27.2 (26B5091g).
+This preview has been tested on macOS 27.3 (26C5056a).
 
 1. Drag Nook into Applications.
 2. Open Nook from Applications.

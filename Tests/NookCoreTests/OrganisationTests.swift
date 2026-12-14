@@ -177,3 +177,26 @@ private let ownID = "dev.nathanlanger.Nook"
     #expect(VisibilityCheck.evaluate(controlReachable: true, snapshotAvailable: true,
         visible: ["a"], hidden: ["b"], expected: ["a"]) == .verified)
 }
+
+@Test func collapseWarnsWhenMacOSAlsoDropsAnAllowedIcon() {
+    let before: Set<String> = [ownID, "hide", "dev", "keep"]
+    #expect(VisibilityCheck.evaluate(controlReachable: true, snapshotAvailable: true,
+        visible: [ownID, "keep"], hidden: ["hide"], expected: [ownID],
+        previouslyVisible: before) == .missingAllowedApps(["dev"]))
+    #expect(VisibilityCheck.evaluate(controlReachable: true, snapshotAvailable: true,
+        visible: [ownID, "keep", "dev"], hidden: ["hide"], expected: [ownID],
+        previouslyVisible: before) == .verified)
+}
+
+@Test func droppedAllowedIconNeverMasksAFailedHideOrReveal() {
+    let before: Set<String> = [ownID, "hide", "dev"]
+    #expect(VisibilityCheck.evaluate(controlReachable: true, snapshotAvailable: true,
+        visible: [], hidden: ["hide"], expected: [ownID],
+        previouslyVisible: before) == .missingApps([ownID]))
+    #expect(VisibilityCheck.evaluate(controlReachable: true, snapshotAvailable: true,
+        visible: [ownID, "hide"], hidden: ["hide"], expected: [ownID],
+        previouslyVisible: before) == .unexpectedVisibility(["hide"]))
+    #expect(VisibilityCheck.evaluate(controlReachable: true, snapshotAvailable: true,
+        visible: [ownID], hidden: ["hide"], expected: [ownID, "reveal"],
+        previouslyVisible: before) == .missingApps(["reveal"]))
+}
