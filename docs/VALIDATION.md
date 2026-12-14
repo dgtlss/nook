@@ -360,3 +360,29 @@ Verification records and installation screenshots remain in
 
 Release: https://github.com/dgtlss/nook/releases/tag/v0.2.0
 Download: https://nook-releases.lon1.cdn.digitaloceanspaces.com/nook/versions/v0.2.0/Nook-0.2.0-arm64.dmg
+
+## Published 0.2.1 — 2026-12-14
+
+The 0.2.0 build restored every icon after six verification attempts when
+macOS also hid an allowed app running from a development folder. On Apple
+silicon with macOS 27.3 (26C5056a), the control stayed visible and all six
+requested icons disappeared. The seventh missing icon triggered the restore.
+
+Version 0.2.1 (build 11, source `637d8a1`) checks the pre-change menu bar
+and reports a missing unrelated icon without releasing the restriction.
+Losing the control, failing to hide a selected icon or failing to reveal a
+requested app still triggers recovery. The underlying macOS limitation
+remains. The quick controls named the missing app and Show all restored it.
+
+All 32 Swift tests, three publisher tests and four update verifier tests
+passed. Apple accepted the app and DMG. Stapling, Gatekeeper, code signatures,
+DMG integrity, extracted ZIP contents and Sparkle signatures passed verification.
+After installing from the verified ZIP, clicking the control hid the selected
+icons across refreshes and a shelf open/close cycle. Saved app groups, order
+and behaviour preferences were preserved.
+
+The four [GitHub release files](https://github.com/dgtlss/nook/releases/tag/v0.2.1)
+matched local bytes. The publisher verified the versioned files through the
+origin and CDN before updating the feed and latest.json. The live Sparkle feed
+signature verified and the website download matched the notarized DMG.
+An upgrade through Sparkle itself was not exercised for this patch.
